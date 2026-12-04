@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A download arrow above the front of a car (inside the 66dp safe zone). Original artwork. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- arrow -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:fillColor="#00000000"
+        android:pathData="M54,27V47 M45,39L54,48L63,39" />
+    <!-- car body: roof, windscreen, body -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,62 L42.5,54.5 A4,4 0 0 1 46,52.5 H62 A4,4 0 0 1 65.5,54.5 L70,62 H73 A3,3 0 0 1 76,65 V75 A2,2 0 0 1 74,77 H34 A2,2 0 0 1 32,75 V65 A3,3 0 0 1 35,62 Z" />
+    <!-- windscreen cut-out -->
+    <path android:fillColor="#1F6560"
+        android:pathData="M42.5,61.5 L45.5,56.5 A2,2 0 0 1 47.2,55.5 H60.8 A2,2 0 0 1 62.5,56.5 L65.5,61.5 Z" />
+    <!-- headlights -->
+    <path android:fillColor="#1F6560"
+        android:pathData="M37,67h6v3.5h-6z M65,67h6v3.5h-6z" />
+    <!-- wheels -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M36,77h7v4a1.5,1.5 0,0 1,-1.5 1.5h-4a1.5,1.5 0,0 1,-1.5 -1.5z M65,77h7v4a1.5,1.5 0,0 1,-1.5 1.5h-4a1.5,1.5 0,0 1,-1.5 -1.5z" />
+</vector>
