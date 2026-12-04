@@ -27,8 +27,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Maven Central sometimes answers 429 (Too Many Requests): retry a few times
       - name: Build APK
-        run: ./gradlew --no-daemon assembleRelease
+        run: |
+          for i in 1 2 3; do
+            ./gradlew --no-daemon assembleRelease && exit 0
+            echo "Build failed (attempt $i), retrying in 30s"; sleep 30
+          done
+          exit 1
 
       - name: Collect files
         run: |
