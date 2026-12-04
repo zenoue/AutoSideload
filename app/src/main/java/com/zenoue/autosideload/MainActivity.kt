@@ -59,13 +59,7 @@ class MainActivity : Activity() {
             Intent.ACTION_SEND -> @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
             else -> null
         } ?: return
-        io.execute {
-            val item = runCatching { ApkFiles.query(this, uri) }.getOrNull()
-            main.post {
-                if (item == null) toast(L.t("Không đọc được file", "Cannot read the file"))
-                else if (!Jobs.install(this, item)) toast(L.t("Đang bận cài file khác", "Busy installing another file"))
-            }
-        }
+        if (!Jobs.import(this, listOf(uri), installAfter = true)) toast(L.t("Đang bận cài file khác", "Busy installing another file"))
         setIntent(Intent())
     }
 
@@ -114,8 +108,9 @@ class MainActivity : Activity() {
         jobBar?.visibility = if (s.busy) android.view.View.VISIBLE else android.view.View.GONE
         jobBar?.isIndeterminate = s.progress < 0
         if (s.progress >= 0) jobBar?.progress = (s.progress * 1000).toInt()
-        if (lastBusy && !s.busy) render()  // refresh installer badges / ADB state after a job
-        lastBusy = s.busy
+        val finished = lastBusy && !s.busy
+        lastBusy = s.busy  // set BEFORE render(): render() calls showJob() again
+        if (finished) render()  // refresh the lists / ADB state after a job
     }
 
     private fun installCard(): LinearLayout {
@@ -144,8 +139,10 @@ class MainActivity : Activity() {
                 if (items.isEmpty()) list.addView(ui.muted(L.t("Chưa có file nào. Chọn file hoặc thư mục ở trên.", "No files yet. Pick a file or a folder above.")))
                 items.forEach { item ->
                     list.addView(ui.divider())
-                    list.addView(itemRow(item.name, ApkFiles.humanSize(item.size) + (if (item.isSplitArchive) " · split" else ""),
-                        L.t("Cài", "Install")) {
+                    val where = if (item.isCopy) L.t(" · bản sao, tự xoá sau khi cài", " · copy, deleted after install") else L.t(" · trong thư mục", " · in folder")
+                    list.addView(itemRow(item.name, ApkFiles.humanSize(item.size) + (if (item.isSplitArchive) " · split" else "") + where,
+                        L.t("Cài", "Install"),
+                        if (item.isCopy) L.t("Xoá", "Delete") to { Jobs.deleteCopy(item); render() } else null) {
                         if (!Jobs.install(this, item)) toast(L.t("Đang bận", "Busy"))
                     })
                 }
@@ -319,7 +316,7 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- helpers
 
-    private fun itemRow(title: String, sub: String, action: String?, onClick: () -> Unit) = ui.row().apply {
+    private fun itemRow(title: String, sub: String, action: String?, extra: Pair<String, () -> Unit>? = null, onClick: () -> Unit) = ui.row().apply {
         setPadding(0, dp(4), 0, dp(4))
         val texts = ui.column()
         texts.addView(ui.body(title).apply { maxLines = 2 })
@@ -328,6 +325,10 @@ class MainActivity : Activity() {
         if (action != null) addView(ui.button(action, primary = false, onClick).apply {
             layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }
             minimumHeight = dp(38); setPadding(dp(14), 0, dp(14), 0)
+        })
+        if (extra != null) addView(ui.button(extra.first, primary = false, extra.second).apply {
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) }
+            minimumHeight = dp(38); setPadding(dp(12), 0, dp(12), 0)
         })
     }
 
@@ -352,17 +353,8 @@ class MainActivity : Activity() {
                     data.data?.let { add(it) }
                     data.clipData?.let { cd -> for (i in 0 until cd.itemCount) add(cd.getItemAt(i).uri) }
                 }.distinct()
-                uris.forEach { ApkFiles.persist(this, it) }
-                io.execute {
-                    val items = uris.mapNotNull { runCatching { ApkFiles.query(this, it) }.getOrNull() }
-                    val good = items.filter { ApkFiles.accepts(it.name) }
-                    good.reversed().forEach { cfg.addRecent(it.uri.toString()) }
-                    main.post {
-                        if (good.size < items.size) toast(L.t("Bỏ qua file không phải APK/APKS/XAPK/APKM", "Skipped files that are not APK/APKS/XAPK/APKM"))
-                        if (good.size == 1) Jobs.install(this, good[0])
-                        render()
-                    }
-                }
+                // copied into ASL (one file: installed right away); the copy is deleted after a successful install
+                if (uris.isNotEmpty() && !Jobs.import(this, uris, installAfter = uris.size == 1)) toast(L.t("Đang bận", "Busy"))
             }
             REQ_FOLDER -> data.data?.let { ApkFiles.persist(this, it); cfg.folderUri = it.toString(); render() }
         }

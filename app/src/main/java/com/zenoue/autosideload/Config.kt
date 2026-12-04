@@ -18,16 +18,7 @@ class Config(ctx: Context) {
     /** SAF tree URI of the folder that holds APK files (listed on the phone and in the car). */
     var folderUri: String? get() = sp.getString("folderUri", null); set(v) = sp.edit().putString("folderUri", v).apply()
 
-    /** Individually picked files (persisted content URIs), newest first. */
-    var recent: List<String>
-        get() = sp.getString("recent", "")!!.split('\n').filter { it.isNotBlank() }
-        set(v) = sp.edit().putString("recent", v.take(MAX_RECENT).joinToString("\n")).apply()
-
-    fun addRecent(uri: String) { recent = listOf(uri) + recent.filter { it != uri } }
-    fun removeRecent(uri: String) { recent = recent.filter { it != uri } }
-
     companion object {
-        const val MAX_RECENT = 12
         const val PLAY_STORE = "com.android.vending"
     }
 }

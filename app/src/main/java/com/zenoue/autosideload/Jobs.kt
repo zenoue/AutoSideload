@@ -3,6 +3,7 @@ package com.zenoue.autosideload
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.net.Uri
 import java.util.concurrent.Executors
 
 /**
@@ -42,13 +43,51 @@ object Jobs {
     fun install(ctx: Context, item: ApkItem): Boolean {
         val app = ctx.applicationContext
         val play = Config(app).playInstaller
-        return start(item.name) {
-            Installer.install(app, item, play) { done, total ->
-                val pct = if (total > 0) done.toFloat() / total else -1f
-                set(State(true, item.name, L.t("Đang gửi ", "Sending ") + ApkFiles.humanSize(done) + " / " + ApkFiles.humanSize(total), null, pct))
+        return start(item.name) { doInstall(app, item, play) }
+    }
+
+    private fun doInstall(app: Context, item: ApkItem, play: Boolean): Installer.Outcome {
+        val r = Installer.install(app, item, play) { done, total ->
+            val pct = if (total > 0) done.toFloat() / total else -1f
+            set(State(true, item.name, L.t("Đang gửi ", "Sending ") + ApkFiles.humanSize(done) + " / " + ApkFiles.humanSize(total), null, pct))
+        }
+        // installed -> the copy inside ASL is no longer needed (files in the user's folder are left alone)
+        if (r.ok && item.file != null) item.file.delete()
+        return r
+    }
+
+    /**
+     * Copies picked / shared files into ASL; with a single file (or [installAfter]) installs it right away.
+     * The copy is deleted after a successful install.
+     */
+    fun import(ctx: Context, uris: List<Uri>, installAfter: Boolean): Boolean {
+        val app = ctx.applicationContext
+        val play = Config(app).playInstaller
+        return start(L.t("Sao chép APK", "Copying APK")) {
+            val copied = ArrayList<ApkItem>()
+            var skipped = 0
+            for ((i, uri) in uris.withIndex()) {
+                val label = L.t("Sao chép", "Copying") + if (uris.size > 1) " ${i + 1}/${uris.size}" else ""
+                val item = runCatching {
+                    ApkFiles.import(app, uri) { done, total ->
+                        set(State(true, label, ApkFiles.humanSize(done) + " / " + ApkFiles.humanSize(total), null,
+                            if (total > 0) done.toFloat() / total else -1f))
+                    }
+                }.getOrNull()
+                if (item == null) skipped++ else copied += item
             }
+            val skipNote = if (skipped > 0) L.t(" · bỏ qua $skipped file không đọc được / không phải APK", " · skipped $skipped unreadable / non-APK file(s)") else ""
+            if (installAfter && copied.size == 1) {
+                set(State(true, copied[0].name, L.t("Đang kết nối ADB…", "Connecting ADB…")))
+                val r = doInstall(app, copied[0], play)
+                Installer.Outcome(r.ok, r.message + skipNote)
+            } else Installer.Outcome(copied.isNotEmpty(),
+                L.t("Đã sao chép ${copied.size} file – chọn file để cài", "Copied ${copied.size} file(s) – pick one to install") + skipNote)
         }
     }
+
+    /** Deletes a copy inside ASL without installing it. */
+    fun deleteCopy(item: ApkItem) { item.file?.delete() }
 
     fun reinstallAsPlay(ctx: Context, pkg: String, label: String): Boolean {
         val app = ctx.applicationContext

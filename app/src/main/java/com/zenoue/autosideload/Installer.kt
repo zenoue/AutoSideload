@@ -36,8 +36,8 @@ object Installer {
 
     /** Single APK: streamed straight from the content URI into `cmd package install -S <size>`. */
     private fun installApk(ctx: Context, item: ApkItem, play: Boolean, progress: Progress): Outcome {
-        var size = item.size
-        var local: File? = null
+        var size = item.file?.length() ?: item.size
+        var local: File? = item.file
         if (size <= 0) {
             size = runCatching { ctx.contentResolver.openAssetFileDescriptor(item.uri, "r")?.use { it.length } }.getOrNull() ?: -1
         }
@@ -50,7 +50,7 @@ object Installer {
 
     /** Split archive: copy to cache, then install-create / install-write per split / install-commit. */
     private fun installArchive(ctx: Context, item: ApkItem, play: Boolean, progress: Progress): Outcome {
-        val file = copyToCache(ctx, item)
+        val file = item.file ?: copyToCache(ctx, item)
         ZipFile(file).use { zip ->
             val all = zip.entries().toList().filter { !it.isDirectory && it.name.endsWith(".apk", true) && it.size > 0 }
             if (all.isEmpty()) return Outcome(false, L.t("Không có APK nào trong file (file .apkm mã hoá không hỗ trợ)", "No APK inside the archive (encrypted .apkm is not supported)"))
