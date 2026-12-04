@@ -15,8 +15,14 @@ android {
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
-    // Fixed key committed to the repo: every CI build can be installed over the previous one.
+    // Fixed keys committed to the repo: every CI build can be installed over the previous one.
     signingConfigs {
+        create("release") {
+            storeFile = file("release.jks")
+            storePassword = "zeno12092002"
+            keyAlias = "asl"
+            keyPassword = "zeno12092002"
+        }
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
@@ -29,7 +35,7 @@ android {
         getByName("debug") { signingConfig = signingConfigs.getByName("debug") }
         getByName("release") {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

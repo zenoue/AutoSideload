@@ -35,7 +35,7 @@ ASL cài bằng `cmd package install -i com.android.vending` qua ADB, nên app �
 Kotlin, một module `app/`. Code, comment viết tiếng Anh; chuỗi giao diện viết `L.t("tiếng Việt", "English")`.
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleRelease   # ký bằng app/release.jks
 ```
 
 Push lên `main` → workflow **Build APK** build và đăng release `v1.0.N`.
